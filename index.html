@@ -114,9 +114,16 @@ figcaption{font-size:14px;color:var(--graphite);margin-top:12px}
 .journey li:not(:last-child)::after{content:"→";margin-left:10px;opacity:.6}
 
 /* experience */
-.jobs{border-top:1px solid var(--line)}
-.job{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,5fr);gap:12px clamp(20px,4vw,56px);padding:28px 0;border-bottom:1px solid var(--line)}
-.job .when{font-size:15px;color:var(--graphite);white-space:nowrap}
+.jobs{position:relative;border-top:1px solid var(--line)}
+.tl-track{position:absolute;left:7px;top:39px;height:calc(100% - 110px);width:1.5px;background:var(--line);transform:translateX(-50%);pointer-events:none;z-index:1}
+.tl-fill{width:100%;height:100%;background:var(--sky);transform-origin:top center;transform:scaleY(0)}
+@media(prefers-reduced-motion:reduce){.tl-fill{transform:scaleY(1)}}
+.job{position:relative;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,4fr) minmax(0,5fr);gap:12px clamp(20px,4vw,56px);padding:28px 0 28px clamp(26px,3.2vw,42px);border-bottom:1px solid var(--line)}
+.job::before{content:"";position:absolute;left:7px;top:34px;width:11px;height:11px;border-radius:50%;background:var(--bg);border:1.5px solid var(--ink);transform:translateX(-50%);z-index:2;transition:transform .25s ease,background-color .25s ease,border-color .25s ease,box-shadow .25s ease}
+.job.is-reached::before,.job:hover::before{background:var(--sky);border-color:var(--sky)}
+.job:hover::before{transform:translateX(-50%) scale(1.18)}
+.job.is-now::before{background:var(--sky);border-color:var(--sky);box-shadow:0 0 0 5px rgba(0,150,247,.16)}
+.job .when{font-size:15px;color:var(--graphite);white-space:nowrap;padding-top:3px}
 .job h3{font-size:23px;letter-spacing:-.02em;line-height:1.2;font-weight:400}
 .job .where{font-size:15px;color:var(--graphite);margin-top:4px}
 .job p{font-size:16px;line-height:1.5}
@@ -141,7 +148,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px}
 
 @media(max-width:900px){
   .split,.chap-head,.case-card{grid-template-columns:minmax(0,1fr)}
-  .job{grid-template-columns:minmax(0,1fr)}
+  .job{grid-template-columns:minmax(0,1fr);gap:8px}
+  .job .when{padding-top:0}
 }
 @media(max-width:600px){
   body{font-size:17px}
@@ -359,7 +367,8 @@ html.pl-lock,html.pl-lock body{overflow:hidden}
     <div class="wrap">
       <h2 class="h2" id="exp-h" style="margin-bottom:40px">Experience</h2>
       <div class="jobs">
-        <div class="job">
+        <div class="tl-track" aria-hidden="true"><div class="tl-fill"></div></div>
+        <div class="job is-now">
           <p class="when">Jun 2026 – Present</p>
           <div><h3>Graphic Designer <span class="now">Now</span></h3><p class="where">Touchwood Team · Ghaziabad, Uttar Pradesh</p></div>
           <p class="muted">Full-time, on-site.</p>
@@ -666,8 +675,36 @@ html.pl-lock,html.pl-lock body{overflow:hidden}
         reveal('.more');
       }
 
-      // experience rows
-      for (const j of $('.job')) reveal(j.children, { y: 24, stagger: .06 }, j);
+      // experience rows & timeline
+      const jobsWrap = document.querySelector('.jobs');
+      const tlTrack = jobsWrap?.querySelector('.tl-track');
+      const tlFill = jobsWrap?.querySelector('.tl-fill');
+      const jobRows = $('.job', jobsWrap);
+      const syncTrack = () => {
+        if (!tlTrack || jobRows.length < 2) return;
+        const firstTop = jobRows[0].offsetTop + 39.5;
+        const lastTop = jobRows[jobRows.length - 1].offsetTop + 39.5;
+        tlTrack.style.top = firstTop + 'px';
+        tlTrack.style.height = Math.max(0, lastTop - firstTop) + 'px';
+      };
+      if (tlTrack && tlFill && jobRows.length > 1) {
+        syncTrack();
+        ScrollTrigger.addEventListener('refreshInit', syncTrack);
+        gsap.to(tlFill, {
+          scaleY: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: jobsWrap, start: 'top 78%', end: 'bottom 85%', scrub: true, invalidateOnRefresh: true }
+        });
+      }
+      for (const j of jobRows) {
+        reveal(j.children, { y: 24, stagger: .06 }, j);
+        ScrollTrigger.create({
+          trigger: j,
+          start: 'top 78%',
+          onEnter: () => j.classList.add('is-reached'),
+          onLeaveBack: () => j.classList.remove('is-reached')
+        });
+      }
 
       // contact
       reveal($('.contact .lede, .contact .actions'));
